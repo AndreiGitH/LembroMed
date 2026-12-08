@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.lembromed'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.lembromed'
+        minSdk 26
+        targetSdk 34
+        // cresce a cada compilação no GitHub, para o APK novo instalar por cima do antigo
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // Assinatura fixa (gravada pelo passo "Assinatura fixa" a partir do secret DEBUG_KEYSTORE)
+    signingConfigs {
+        debug {
+            if (rootProject.file('assinatura.keystore').exists()) {
+                storeFile rootProject.file('assinatura.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+}
