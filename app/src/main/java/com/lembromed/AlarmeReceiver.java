@@ -14,6 +14,8 @@ import java.util.List;
  *  agua, lev             lembretes por intervalo
  *  tomei/ID/MIN/DIA      botão "Tomei" da notificação
  *  adiar/ID/MIN/DIA      botão "Adiar 10 min"
+ *  feito/TIPO/MIN/DIA    botão "Bebi um copo" / "Levantei"
+ *  relat                 relatório diário
  */
 public class AlarmeReceiver extends BroadcastReceiver {
     @Override
@@ -36,7 +38,17 @@ public class AlarmeReceiver extends BroadcastReceiver {
                 }
                 case "agua":
                 case "lev":
-                    Notificador.intervalo(c, host);
+                    Notificador.intervalo(c, host, Dados.metaAtual(c, host));
+                    Agendador.reagendar(c);
+                    break;
+                case "feito": {
+                    String tipo = s.get(0);
+                    Dados.cumprir(c, s.get(2), tipo, Integer.parseInt(s.get(1)), true);
+                    c.getSystemService(NotificationManager.class).cancel(tipo.equals("agua") ? 1 : 2);
+                    break;
+                }
+                case "relat":
+                    Notificador.relatorio(c);
                     Agendador.reagendar(c);
                     break;
                 case "tomei": {

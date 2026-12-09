@@ -66,16 +66,35 @@ public class Notificador {
         c.getSystemService(NotificationManager.class).notify(idRemedio(r.id, m), n);
     }
 
-    static void intervalo(Context c, String tipo) {
+    /** meta = minuto do lembrete (para marcar como cumprido); -1 = teste, sem botão. */
+    static void intervalo(Context c, String tipo, int meta) {
         boolean agua = tipo.equals("agua");
         String canal = canal(c, tipo, agua ? "Beber água" : "Levantar da cadeira", Dados.som(c, tipo), false);
-        Notification n = new Notification.Builder(c, canal)
+        Notification.Builder b = new Notification.Builder(c, canal)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(agua ? "💧 Hora de beber água" : "🧍 Hora de levantar e alongar")
             .setContentText(agua ? "Um copo agora ajuda o resto do dia." : "Levante, caminhe um pouco e alongue.")
             .setContentIntent(abrir(c))
+            .setAutoCancel(true);
+        if (meta >= 0)
+            b.addAction(new Notification.Action.Builder((Icon) null, agua ? "✓ Bebi um copo" : "✓ Levantei",
+                acao(c, "feito/" + tipo + "/" + meta + "/" + Dados.hoje())).build());
+        c.getSystemService(NotificationManager.class).notify(agua ? 1 : 2, b.build());
+    }
+
+    static void relatorio(Context c) {
+        Relatorio.Dia d = Relatorio.calcular(c, java.util.Calendar.getInstance());
+        if (d.total() == 0) return;
+        String canal = canal(c, "relat", "Relatório diário", "", false);
+        String corpo = d.texto();
+        Notification n = new Notification.Builder(c, canal)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("📊 Seu dia: " + d.pct() + "% das metas cumpridas")
+            .setContentText(corpo.split("\n")[0])
+            .setStyle(new Notification.BigTextStyle().bigText(corpo))
+            .setContentIntent(abrir(c))
             .setAutoCancel(true)
             .build();
-        c.getSystemService(NotificationManager.class).notify(agua ? 1 : 2, n);
+        c.getSystemService(NotificationManager.class).notify(3, n);
     }
 }

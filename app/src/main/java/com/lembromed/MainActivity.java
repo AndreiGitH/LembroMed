@@ -183,6 +183,65 @@ public class MainActivity extends Activity {
         raiz.addView(texto("Lembretes", 20, FG, true), lp(30));
         raiz.addView(cardLembrete("agua", "💧  Beber água"), lp(10));
         raiz.addView(cardLembrete("lev", "🧍  Levantar da cadeira"), lp(10));
+
+        raiz.addView(texto("Desempenho", 20, FG, true), lp(30));
+        raiz.addView(cardRelatorio(), lp(10));
+    }
+
+    View cardRelatorio() {
+        SharedPreferences p = Dados.p(this);
+        LinearLayout c = card();
+        Relatorio.Dia d = Relatorio.calcular(this, Calendar.getInstance());
+        if (d.total() == 0) {
+            c.addView(texto("Cadastre remédios ou ligue os lembretes para acompanhar suas metas.", 14, MUT, false));
+        } else {
+            c.addView(texto("Hoje: " + d.feitos() + " de " + d.total() + " metas (" + d.pct() + "%)", 17,
+                d.pct() >= 90 ? OK : FG, true));
+        }
+        TextView ver = botao("📊  Ver relatório (hoje e últimos 7 dias)", CHIP, FG);
+        ver.setOnClickListener(v -> mostrarRelatorio());
+        c.addView(ver, lp(12));
+
+        Switch sw = new Switch(this);
+        sw.setText("Resumo diário por notificação");
+        sw.setTextColor(FG);
+        sw.setTextSize(15);
+        sw.setChecked(Dados.relatAtivo(this));
+        sw.setOnCheckedChangeListener((b, on) -> {
+            p.edit().putBoolean("relat_on", on).apply();
+            Agendador.reagendar(this);
+            montar();
+        });
+        c.addView(sw, lp(12));
+        if (sw.isChecked()) {
+            LinearLayout l = linha();
+            l.addView(texto("Enviar às", 15, MUT, false), peso());
+            TextView hb = botao(Dados.hhmm(Dados.relatHora(this)), CHIP, FG);
+            hb.setOnClickListener(v -> escolherHora(Dados.relatHora(this), m -> salvarInt("relat_min", m)));
+            l.addView(hb);
+            c.addView(l, lp(10));
+        }
+        return c;
+    }
+
+    void mostrarRelatorio() {
+        StringBuilder s = new StringBuilder();
+        Calendar k = Calendar.getInstance();
+        Relatorio.Dia hoje = Relatorio.calcular(this, k);
+        s.append("HOJE\n").append(hoje.total() == 0 ? "Nenhuma meta hoje.\n" : hoje.texto()).append("\n\nÚLTIMOS 7 DIAS\n");
+        SimpleDateFormat f = new SimpleDateFormat("EEE dd/MM", BR);
+        for (int i = 1; i <= 7; i++) {
+            k.add(Calendar.DAY_OF_MONTH, -1);
+            Relatorio.Dia d = Relatorio.calcular(this, k);
+            if (d.total() == 0) continue;
+            s.append(f.format(k.getTime())).append(": ").append(d.feitos()).append("/").append(d.total())
+                .append(" (").append(d.pct()).append("%)\n");
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("📊 Relatório")
+            .setMessage(s.toString().trim())
+            .setPositiveButton("OK", null)
+            .show();
     }
 
     void aviso(String msg, String acao, Runnable r) {
@@ -295,6 +354,37 @@ public class MainActivity extends Activity {
         c.addView(sw);
         if (!sw.isChecked()) return c;
 
+        // metas de hoje: toque para marcar que cumpriu
+        String dia = Dados.hoje();
+        int agora = Dados.agoraMin();
+        List<Integer> metas = Dados.metas(this, tipo, Calendar.getInstance());
+        if (!metas.isEmpty()) {
+            int feitos = 0;
+            for (int m : metas) if (Dados.cumprido(this, dia, tipo, m)) feitos++;
+            c.addView(texto("Hoje: " + feitos + " de " + metas.size()
+                + (tipo.equals("agua") ? " copos" : " vezes"), 15, feitos == metas.size() ? OK : FG, true), lp(10));
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout chips = linha();
+            for (int m : metas) {
+                boolean ok = Dados.cumprido(this, dia, tipo, m);
+                boolean atrasado = !ok && m <= agora;
+                TextView ch = texto((ok ? "✓ " : "") + Dados.hhmm(m), 15, ok ? ESCURO : FG, true);
+                ch.setPadding(dp(14), dp(8), dp(14), dp(8));
+                ch.setBackground(fundo(ok ? OK : CHIP, 20, atrasado ? ATRASO : 0));
+                ch.setOnClickListener(v -> {
+                    Dados.cumprir(this, dia, tipo, m, !ok);
+                    montar();
+                });
+                LinearLayout.LayoutParams lpc = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lpc.rightMargin = dp(8);
+                chips.addView(ch, lpc);
+            }
+            hs.addView(chips);
+            c.addView(hs, lp(8));
+        }
+
         int iv = Dados.intervalo(this, tipo), ini = Dados.inicio(this, tipo), fim = Dados.fim(this, tipo);
 
         LinearLayout li = linha();
@@ -350,7 +440,7 @@ public class MainActivity extends Activity {
         LinearLayout rod = linha();
         rod.addView(texto("Próximo: " + quando(Agendador.proximoIntervalo(this, tipo)), 14, MUT, false), peso());
         TextView testar = botao("▶ Testar", CHIP, FG);
-        testar.setOnClickListener(v -> Notificador.intervalo(this, tipo));
+        testar.setOnClickListener(v -> Notificador.intervalo(this, tipo, -1));
         rod.addView(testar);
         c.addView(rod, lp(12));
         return c;

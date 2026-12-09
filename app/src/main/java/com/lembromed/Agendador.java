@@ -58,23 +58,16 @@ public class Agendador {
 
     /** Próximo lembrete de água/levantar dentro da janela configurada; -1 se desligado. */
     static long proximoIntervalo(Context c, String tipo) {
-        if (!Dados.ativo(c, tipo)) return -1;
-        int iv = Math.max(15, Dados.intervalo(c, tipo));
-        int ini = Dados.inicio(c, tipo), fim = Dados.fim(c, tipo);
-        boolean uteis = Dados.uteis(c, tipo);
         long agora = System.currentTimeMillis();
         Calendar d = Calendar.getInstance();
         for (int dia = 0; dia < 8; dia++) {
-            int dow = d.get(Calendar.DAY_OF_WEEK);
-            if (!(uteis && (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY))) {
-                for (int m = ini + iv; m <= fim; m += iv) {
-                    Calendar k = (Calendar) d.clone();
-                    k.set(Calendar.HOUR_OF_DAY, m / 60);
-                    k.set(Calendar.MINUTE, m % 60);
-                    k.set(Calendar.SECOND, 0);
-                    k.set(Calendar.MILLISECOND, 0);
-                    if (k.getTimeInMillis() > agora) return k.getTimeInMillis();
-                }
+            for (int m : Dados.metas(c, tipo, d)) {
+                Calendar k = (Calendar) d.clone();
+                k.set(Calendar.HOUR_OF_DAY, m / 60);
+                k.set(Calendar.MINUTE, m % 60);
+                k.set(Calendar.SECOND, 0);
+                k.set(Calendar.MILLISECOND, 0);
+                if (k.getTimeInMillis() > agora) return k.getTimeInMillis();
             }
             d.add(Calendar.DAY_OF_MONTH, 1);
         }
@@ -96,6 +89,10 @@ public class Agendador {
         for (String tipo : new String[]{"agua", "lev"}) {
             long t = proximoIntervalo(c, tipo);
             if (t > 0) { marcar(c, t, tipo, false); novos.add(tipo); }
+        }
+        if (Dados.relatAtivo(c)) {
+            marcar(c, proximaDiaria(Dados.relatHora(c)), "relat", false);
+            novos.add("relat");
         }
         p.edit().putStringSet("agendados", novos).apply();
     }

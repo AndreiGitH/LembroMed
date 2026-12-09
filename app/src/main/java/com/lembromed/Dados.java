@@ -107,6 +107,47 @@ public class Dados {
         e.apply();
     }
 
+    // ---------- metas de água/levantar (cada lembrete do dia é uma meta) ----------
+    static String chaveMeta(String dia, String tipo, int m) { return "e|" + dia + "|" + tipo + "|" + m; }
+
+    static boolean cumprido(Context c, String dia, String tipo, int m) {
+        return p(c).getBoolean(chaveMeta(dia, tipo, m), false);
+    }
+
+    static void cumprir(Context c, String dia, String tipo, int m, boolean v) {
+        SharedPreferences.Editor e = p(c).edit();
+        if (v) e.putBoolean(chaveMeta(dia, tipo, m), true); else e.remove(chaveMeta(dia, tipo, m));
+        Calendar k = Calendar.getInstance();
+        k.add(Calendar.DAY_OF_MONTH, -90);
+        String limite = "e|" + dia(k.getTime());
+        for (String s : p(c).getAll().keySet())
+            if (s.startsWith("e|") && s.compareTo(limite) < 0) e.remove(s);
+        e.apply();
+    }
+
+    /** Horários (minutos) em que o lembrete de água/levantar toca no dia dado; vazio se não vale. */
+    static List<Integer> metas(Context c, String tipo, Calendar d) {
+        List<Integer> l = new ArrayList<>();
+        if (!ativo(c, tipo)) return l;
+        int dow = d.get(Calendar.DAY_OF_WEEK);
+        if (uteis(c, tipo) && (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY)) return l;
+        int iv = Math.max(15, intervalo(c, tipo));
+        for (int m = inicio(c, tipo) + iv; m <= fim(c, tipo); m += iv) l.add(m);
+        return l;
+    }
+
+    /** Meta mais próxima de agora (a do lembrete que acabou de tocar), ou -1. */
+    static int metaAtual(Context c, String tipo) {
+        int agora = agoraMin(), melhor = -1;
+        for (int m : metas(c, tipo, Calendar.getInstance()))
+            if (m <= agora + 5) melhor = m;
+        return melhor;
+    }
+
+    // ---------- relatório diário ----------
+    static boolean relatAtivo(Context c) { return p(c).getBoolean("relat_on", true); }
+    static int relatHora(Context c) { return p(c).getInt("relat_min", 21 * 60); }
+
     static int agoraMin() {
         Calendar k = Calendar.getInstance();
         return k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE);
